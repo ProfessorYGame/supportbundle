@@ -38,6 +38,7 @@ def test_report_timestamp_rejects_naive_datetime() -> None:
 def test_collected_at_is_utc_and_boot_offset_is_preserved() -> None:
     report = build_report(MockCollector())
 
-    assert report.collected_at.utcoffset() is not None
-    assert report.collected_at.utcoffset().total_seconds() == 0
+    offset = report.collected_at.utcoffset()
+    assert offset is not None
+    assert offset.total_seconds() == 0
     assert report.data.windows.last_boot_time.utcoffset() is not None

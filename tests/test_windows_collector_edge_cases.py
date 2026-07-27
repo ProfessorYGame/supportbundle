@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ipaddress
 import json
 from collections.abc import Sequence
 from importlib.resources import files
@@ -87,7 +88,9 @@ def test_ipv4_and_ipv6_are_preserved() -> None:
         WindowsCollector(runner, "powershell.exe").collect().network_adapters[0].ip_addresses
     )
 
-    assert [address.address.version for address in addresses] == [4, 6]
+    versions = [ipaddress.ip_address(str(address.address)).version for address in addresses]
+
+    assert versions == [4, 6]
 
 
 def test_powershell_7_is_preferred(monkeypatch: pytest.MonkeyPatch) -> None:
