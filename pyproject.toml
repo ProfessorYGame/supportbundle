@@ -45,6 +45,7 @@ packages = ["src/supportbundle"]
 [tool.hatch.build.targets.sdist]
 include = [
   "/.github",
+  "/docs",
   "/src",
   "/tests",
   "/AGENTS.md",
