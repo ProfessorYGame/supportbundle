@@ -1,0 +1,74 @@
+{
+  "windows": {
+    "product_name": "Microsoft Windows 11 Pro",
+    "version": "10.0.26100",
+    "build_number": "26100",
+    "architecture": "64-bit",
+    "computer_name": "SUPPORT-TEST",
+    "last_boot_time": "2026-07-27T08:00:00+00:00"
+  },
+  "memory": {
+    "total_bytes": 17179869184,
+    "available_bytes": 8589934592,
+    "used_bytes": 8589934592,
+    "usage_percent": 50.0
+  },
+  "disks": [
+    {
+      "name": "C:",
+      "drive_letter": "C:",
+      "mount_points": ["C:\\"],
+      "filesystem": "NTFS",
+      "label": "Windows",
+      "total_bytes": 536870912000,
+      "free_bytes": 214748364800,
+      "health_status": "Healthy",
+      "operational_status": "OK",
+      "purpose": "system",
+      "is_system_volume": true,
+      "is_hidden": false
+    }
+  ],
+  "network_adapters": [
+    {
+      "name": "Mock Ethernet Adapter",
+      "interface_alias": "Ethernet",
+      "interface_index": 7,
+      "status": "Up",
+      "mac_address": "02-00-5E-10-00-00",
+      "link_speed_bps": 1000000000,
+      "ip_addresses": [
+        {
+          "address": "192.0.2.10",
+          "address_family": "IPv4",
+          "prefix_length": 24
+        },
+        {
+          "address": "2001:db8::10",
+          "address_family": "IPv6",
+          "prefix_length": 64
+        }
+      ],
+      "dns_servers": [
+        {
+          "address": "192.0.2.53",
+          "address_family": "IPv4"
+        }
+      ],
+      "gateways": [
+        {
+          "address": "192.0.2.1",
+          "address_family": "IPv4"
+        }
+      ]
+    }
+  ],
+  "default_routes": [
+    {
+      "interface_index": 7,
+      "gateway": "192.0.2.1",
+      "route_metric": 5,
+      "interface_metric": 25
+    }
+  ]
+}
