@@ -1,25 +1,46 @@
-# Security policy
+# Политика безопасности
 
-## Supported versions
+## Поддерживаемые версии
 
-Security fixes are provided for the latest released 0.1.x version.
+Исправления безопасности предоставляются для последней выпущенной версии линии 0.2.x.
 
-## Reporting a vulnerability
+## Сообщение об уязвимости
 
-Please do not disclose a suspected vulnerability in a public issue. Use the repository's
-private vulnerability-reporting feature when it is available. If it is not available,
-contact the repository owner privately before sharing reproduction details or diagnostic
-reports.
+Не публикуйте сведения о предполагаемой уязвимости в открытом issue или Pull Request.
+Используйте функцию приватного сообщения об уязвимости в репозитории, если она доступна.
+В противном случае свяжитесь с владельцем репозитория приватно до передачи деталей
+воспроизведения или диагностических отчётов.
 
-Include the affected SupportBundle version, Windows and Python versions, impact, and the
-smallest safe reproduction. Remove hostnames, addresses, credentials, tokens, and other
-organization-specific data unless they are essential to the report.
+Укажите затронутую версию SupportBundle, версии Windows и Python, предполагаемое влияние
+и минимальный безопасный сценарий воспроизведения. Перед отправкой удалите имена
+компьютеров, адреса, учётные данные, токены и другие персональные или корпоративные
+идентификаторы, если они не обязательны для анализа. Никогда не прикладывайте
+несанитированный отчёт к issue или Pull Request.
 
-## Data and privilege model
+## Модель данных и привилегий
 
-SupportBundle is designed to read local diagnostic state and write only the requested
-`summary.json`. It does not require administrative privileges for its normal workflow,
-does not alter operating-system configuration, and does not transmit reports. `collect`
-masks stable host identifiers by default. Reports created with `--no-sanitize` contain
-raw inventory and network metadata and must be stored and shared as sensitive support
-data under your organization's security policy.
+SupportBundle работает локально в режиме read-only и при обычном использовании не
+требует прав администратора. Инструмент считывает диагностическое состояние Windows,
+не изменяет конфигурацию операционной системы и записывает в выбранный каталог:
+
+- `summary.json` со структурированными диагностическими данными;
+- `report.html` с автономным представлением отчёта.
+
+Санитаризация включена по умолчанию и маскирует стабильными значениями имена
+компьютеров, MAC- и IP-адреса, GUID томов, пользовательские части путей и потенциально
+персональные метки томов. Параметр `--no-sanitize` сохраняет реальные идентификаторы и
+создаёт чувствительный локальный отчёт. Такой отчёт необходимо хранить и передавать в
+соответствии с политикой обработки данных технической поддержки организации; его нельзя
+публиковать в issue или Pull Request.
+
+HTML-отчёт автономный: стили встроены в файл, JavaScript и внешние ресурсы не
+используются. SupportBundle не загружает и не отправляет диагностические отчёты,
+телеметрию или содержимое пользовательских файлов.
+
+## Сетевые проверки
+
+Профиль `basic` не выполняет активных сетевых проверок. Профили `network` и `full`
+выполняют ограниченную по времени ICMP-проверку доступности основного шлюза и
+DNS-разрешение имени `example.com`. Эти проверки не выполняют HTTP-запросы и не
+передают содержимое отчёта. Используйте активные профили только в среде, где такие
+диагностические запросы разрешены локальной политикой.

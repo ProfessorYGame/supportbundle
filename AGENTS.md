@@ -1,32 +1,180 @@
-# Contributor instructions
+# Правила работы с репозиторием SupportBundle
 
-These instructions apply to the entire repository.
+Эти инструкции действуют для всего репозитория и дополняют глобальный
+`~/.codex/AGENTS.md`.
 
-## Safety invariants
+Для сложных, рискованных, многоэтапных задач, миграций, security-review,
+CI и инфраструктурных изменений дополнительно следуй
+[`docs/CODEX_WORKFLOW.md`](docs/CODEX_WORKFLOW.md).
 
-- Keep SupportBundle read-only: collectors may inspect state but must not modify Windows
-  settings, services, registry values, routes, adapters, firewall rules, or files outside
-  the explicitly requested report directory.
-- Do not add remediation, telemetry, uploads, analytics, or implicit network access.
-- Do not invoke `wmic.exe`.
-- Start external commands with an argument sequence and `shell=False`.
-- Give every external process an explicit positive timeout and translate process failures
-  into a domain error without exposing a traceback through the CLI.
-- Prefer CIM and supported PowerShell cmdlets for Windows data collection.
+## Проект и среда
 
-## Engineering conventions
+- SupportBundle 0.2.x — локальный read-only CLI-инструмент диагностики Windows для
+  инженеров технической поддержки. Он собирает системные и сетевые сведения,
+  выполняет детерминированные проверки и сохраняет автономные JSON- и HTML-отчёты.
+- Целевая версия runtime — Python 3.13. Основная runtime-платформа — Windows 10/11
+  и Windows Server с Windows PowerShell 5.1 или PowerShell 7.
+- GitHub Actions проверяет Python 3.13 на `windows-latest` и `ubuntu-latest`.
+  На системах не Windows используется детерминированный встроенный mock-снимок.
+- Основной стек: Typer, Pydantic v2, Jinja2, pytest, Ruff, mypy и Hatchling через
+  `pyproject.toml`.
+- Кодировка текстовых файлов — UTF-8. Для Python, JSON, YAML, Markdown и TOML
+  репозиторий фиксирует LF через `.gitattributes`.
+- Основная документация, ответы Codex и описания на GitHub должны быть на русском,
+  если пользователь отдельно не запросил английский. Команды, код и идентификаторы
+  не переводятся. При изменении основной документации синхронизируй `README.en.md`.
 
-- Support Python 3.13 and keep the `src` package layout.
-- Use strict Pydantic v2 models for every persisted field.
-- Keep process execution behind `CommandRunner` and system collection behind `Collector`
-  so tests never require a real Windows host.
-- Keep the bundled mock snapshot valid and deterministic for non-Windows development.
-- Preserve the versioned `summary.json` contract or document deliberate schema changes.
-- Add unit tests for behavior changes. Tests must be reliable on Windows and Ubuntu.
-- Before handing off changes, run `ruff check .`, `mypy`, and `pytest`.
+## Структура и точки входа
 
-## Scope boundaries
+- `src/supportbundle/` — пакет приложения в src-layout.
+- `src/supportbundle/cli.py` — Typer CLI и команды `version`, `doctor`, `collect`.
+- `src/supportbundle/__main__.py` — запуск через `python -m supportbundle`.
+- Console script `supportbundle` объявлен в `pyproject.toml` как
+  `supportbundle.cli:app`.
+- `src/supportbundle/collectors/` — границы сбора данных и запуска процессов:
+  `Collector` и `CommandRunner`.
+- `src/supportbundle/models.py` — строгие сохраняемые модели Pydantic v2.
+- `src/supportbundle/service.py` и `diagnostics.py` — оркестрация и правила анализа.
+- `src/supportbundle/reporting.py`, `html_report.py`, `html_view.py` и `templates/` —
+  атомарный экспорт и автономное HTML-представление.
+- `src/supportbundle/sanitization.py` — стабильная локальная маскировка
+  идентификаторов.
+- `src/supportbundle/data/mock_snapshot.json` — валидный детерминированный снимок
+  для тестов и разработки не на Windows.
+- `tests/` — unit-, regression-, CLI-, Windows edge-case- и packaging-тесты. Тесты
+  должны быть детерминированными и проходить на Windows и Ubuntu.
 
-The 0.1.x line is a local CLI. Do not introduce a web interface, Docker, Active
-Directory integration, a database, automatic repair, or outbound data transfer unless
-the project scope is explicitly changed by its owner.
+## Команды
+
+Установка окружения на Windows:
+
+```powershell
+py -3.13 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
+```
+
+Запуск CLI после установки:
+
+```powershell
+supportbundle version
+supportbundle doctor
+supportbundle collect --output reports/basic --profile basic --format all
+.\.venv\Scripts\python.exe -m supportbundle version
+```
+
+Точечные и компонентные тесты:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest tests/test_reporting.py
+.\.venv\Scripts\python.exe -m pytest tests/test_html_reporting.py tests/test_profiles_and_formats.py
+```
+
+Проверки и сборка:
+
+```powershell
+.\.venv\Scripts\python.exe -m ruff check .
+.\.venv\Scripts\python.exe -m ruff format --check .
+.\.venv\Scripts\python.exe -m mypy
+.\.venv\Scripts\python.exe -m pytest
+.\.venv\Scripts\python.exe -m build
+git diff --check
+```
+
+Запускай полный `mypy` без аргумента `src`: конфигурация `pyproject.toml` проверяет
+и `src`, и `tests`. Локальный аналог CI — Ruff check, Ruff format check, полный
+`mypy` и полный pytest; сборку добавляй при изменении упаковки или подготовке релиза.
+
+## Стратегия экономных проверок
+
+1. Сначала прочитай применимые инструкции, проверь `git status` и просмотри
+   затронутый участок и diff.
+2. После локального изменения запусти ближайший тестовый файл или конкретный тест.
+3. Затем проверь затронутый компонент и при необходимости Ruff/mypy для области.
+4. Полный Ruff, полный `mypy`, pytest и build запускай один раз в конце, когда
+   изменены общие модули, контракт, зависимости, CI/упаковка либо задача готовится
+   к Pull Request или релизу, а также когда этого прямо требует пользователь.
+5. Для изменений только Markdown проверь UTF-8, ссылки, команды, шаблонные поля и
+   `git diff --check`; полный набор runtime-тестов без отдельной причины не запускай.
+6. Не повторяй успешную тяжёлую проверку, если влияющие файлы после неё не менялись.
+
+## Архитектурные и safety-инварианты
+
+- Продукт остаётся read-only: разрешён осмотр состояния, но запрещено менять
+  настройки Windows, службы, реестр, маршруты, адаптеры, firewall или файлы вне
+  явно запрошенного каталога отчёта. Нормальная работа не требует прав администратора.
+- Не добавляй remediation, telemetry, analytics, uploads или неявный сетевой доступ.
+  Профили `network` и `full` могут выполнять только документированные ограниченные
+  по времени проверки шлюза и DNS; содержимое отчёта никогда не отправляется.
+- Не вызывай `wmic.exe`. Для Windows используй поддерживаемые CIM-команды и
+  PowerShell cmdlets.
+- Все внешние команды передавай в `subprocess` последовательностью аргументов с
+  `shell=False`. Каждый внешний процесс обязан иметь явный положительный timeout.
+- Запуск процессов держи за `CommandRunner`, а системный сбор — за `Collector`,
+  чтобы тестам не требовался реальный Windows-хост.
+- Ошибки процессов переводятся в доменные ошибки; CLI не должен показывать traceback
+  пользователю.
+- Для каждого сохраняемого поля используй строгую модель Pydantic v2. Сохраняй
+  timezone-aware datetime и существующие атомарные гарантии записи отчётов.
+- Не добавляй веб-интерфейс, Docker, Active Directory, базу данных, автоматическое
+  исправление, сбор содержимого пользовательских файлов или внешнюю отправку без
+  явного изменения scope владельцем проекта.
+
+## Данные, схема и санитаризация
+
+- Текущий контракт `summary.json` имеет `schema_version` 1.1. Любое изменение
+  сохраняемого контракта требует осознанного увеличения версии схемы, тестов старого
+  и нового формата, документации и решения по совместимости/миграции.
+- Санитаризация включена по умолчанию и должна сохранять стабильные в пределах
+  отчёта маски для имени компьютера, MAC/IP-адресов, GUID томов, пользовательских
+  частей путей и потенциально персональных меток томов.
+- Не выводи в чат, логи или Git реальные диагностические данные, имена компьютеров,
+  IP/MAC, токены, секреты и содержимое пользовательских файлов. Не коммить
+  `reports/`, `summary.json`, `report.html` и результаты smoke-test.
+- `--no-sanitize` создаёт чувствительный локальный отчёт. Используй его только по
+  прямому запросу и не показывай фактические идентификаторы в итоговом сообщении.
+- Поддерживай `mock_snapshot.json` валидным, обезличенным и детерминированным.
+
+## Изменения и тесты
+
+- Делай минимальный связный diff и не исправляй несвязанные дефекты.
+- При изменении поведения добавляй unit- или regression-тест. Для процессов, сети,
+  файловой системы, кодировок, datetime и санитаризации обязательны негативные и
+  пограничные сценарии.
+- Не ослабляй существующие тесты и не делай тесты зависимыми от реальной сети или
+  Windows-хоста без явного opt-in сценария.
+- При изменении package data проверяй wheel и sdist, console script и запуск из
+  каталога вне репозитория.
+
+## Git, коммиты и Pull Request
+
+- Базовая ветка — `main`. Рабочие ветки должны быть отдельными и описательными;
+  используй префиксы `feature/`, `fix/` или `docs/` по типу задачи.
+- Коммиты должны быть атомарными и иметь краткий предмет в формате
+  `feat:`, `fix:`, `docs:`, `test:` или `chore:`. Не включай несвязанные файлы,
+  локальные окружения, кэши, отчёты, логи, секреты и build artifacts.
+- Pull Request направляется в `main`, описывает цель, ключевой diff, фактически
+  выполненные проверки, риски и обращение с чувствительными данными. Текст PR — на
+  русском, если отдельно не запрошен английский; обязательный CI должен пройти.
+- Не выполняй staging, commit, push, merge, создание Pull Request или GitHub Release
+  без отдельного явного запроса пользователя. Force push и переписывание
+  опубликованной истории также запрещены без отдельного запроса.
+- Перед любым разрешённым Git-действием повторно просмотри ветку, status и полный diff.
+
+## Definition of Done
+
+- Запрос и документированные критерии выполнены без расширения scope.
+- Архитектурные и safety-инварианты сохранены.
+- Поведение покрыто соразмерными тестами; фактически выполненные проверки успешны
+  либо их ограничения честно описаны.
+- Документация, схема и bilingual README обновлены, если изменение их затрагивает.
+- В diff нет реальных диагностических данных, секретов, debug-кода, временных файлов,
+  кэшей и случайных артефактов.
+- Итоговый отчёт на русском перечисляет изменения, проверки, непроверенное и реальные
+  оставшиеся риски.
+
+## Границы версии 0.2.x
+
+Не добавляй в несвязанной задаче GUI, веб-сервер, Docker, Active Directory,
+базу данных, сбор Windows Event Log, автоматическое исправление, ZIP или отправку
+отчётов. Эти ограничения меняются только по прямому решению владельца проекта.
