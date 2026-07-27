@@ -10,6 +10,7 @@ from typing import Annotated, Literal, Self
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 NonNegativeInt = Annotated[int, Field(ge=0)]
+NonNegativeFloat = Annotated[float, Field(ge=0.0)]
 PositiveInt = Annotated[int, Field(gt=0)]
 Percentage = Annotated[float, Field(ge=0.0, le=100.0)]
 SanitizedIPAddress = Annotated[str, Field(pattern=r"^PRIVATE-IP-[0-9]{2,}$")]
@@ -34,6 +35,43 @@ class CollectionSource(StrEnum):
 
     WINDOWS = "windows"
     MOCK = "mock"
+
+
+class CollectionProfile(StrEnum):
+    """Requested breadth of diagnostic collection and checks."""
+
+    BASIC = "basic"
+    NETWORK = "network"
+    FULL = "full"
+
+    @property
+    def includes_network_checks(self) -> bool:
+        """Return whether active network probes are enabled."""
+        return self in {CollectionProfile.NETWORK, CollectionProfile.FULL}
+
+
+class ReportFormat(StrEnum):
+    """Supported on-disk report export formats."""
+
+    JSON = "json"
+    HTML = "html"
+    ALL = "all"
+
+
+class NetworkCheckKind(StrEnum):
+    """Stable identifiers for opt-in active network checks."""
+
+    GATEWAY_REACHABILITY = "gateway_reachability"
+    DNS_RESOLUTION = "dns_resolution"
+
+
+class NetworkCheckStatus(StrEnum):
+    """Outcome of an opt-in active network check."""
+
+    PASSED = "passed"
+    FAILED = "failed"
+    SKIPPED = "skipped"
+    ERROR = "error"
 
 
 class DiagnosticSeverity(StrEnum):
@@ -217,16 +255,28 @@ class DiagnosticFinding(StrictModel):
     recommendation: Annotated[str, Field(min_length=1)]
 
 
+class NetworkCheckResult(StrictModel):
+    """Result and elapsed duration of one opt-in active network check."""
+
+    kind: NetworkCheckKind
+    status: NetworkCheckStatus
+    target: str | None = None
+    duration_ms: NonNegativeFloat
+    message: Annotated[str, Field(min_length=1)]
+
+
 class SupportBundleReport(StrictModel):
     """Versioned on-disk representation written to ``summary.json``."""
 
-    schema_version: Literal["1.0"] = "1.0"
+    schema_version: Literal["1.1"] = "1.1"
     tool_version: Annotated[str, Field(min_length=1)]
     collected_at: datetime
     source: CollectionSource
+    profile: CollectionProfile = CollectionProfile.BASIC
     sanitized: bool = False
     data: CollectedData
     diagnostics: tuple[DiagnosticFinding, ...]
+    network_checks: tuple[NetworkCheckResult, ...] = ()
 
     @model_validator(mode="after")
     def require_timezone(self) -> Self:

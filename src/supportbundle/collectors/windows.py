@@ -353,6 +353,11 @@ class WindowsCollector:
 
 def create_windows_collector() -> WindowsCollector:
     """Create a Windows collector using an installed PowerShell executable."""
+    return WindowsCollector(SubprocessCommandRunner(), find_powershell_executable())
+
+
+def find_powershell_executable() -> str:
+    """Return the preferred installed PowerShell executable."""
     executable = (
         shutil.which("pwsh.exe")
         or shutil.which("powershell.exe")
@@ -361,7 +366,7 @@ def create_windows_collector() -> WindowsCollector:
     )
     if executable is None:
         raise CollectionError("PowerShell was not found on PATH")
-    return WindowsCollector(SubprocessCommandRunner(), executable)
+    return executable
 
 
 def parse_collected_data(value: Any) -> CollectedData:

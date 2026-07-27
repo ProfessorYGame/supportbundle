@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SupportBundle {{ report.tool_version }}</title>
+  <style>
+    :root { color-scheme: light; --bg: #f4f6f8; --panel: #fff; --line: #d8dee4;
+      --text: #1f2933; --muted: #66737f; --ok: #18794e; --warning: #9a6700;
+      --critical: #cf222e; --info: #0969da; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text);
+      font: 14px/1.5 "Segoe UI", Arial, sans-serif; }
+    main { width: min(1200px, calc(100% - 32px)); min-width: 0; margin: 24px auto 48px; }
+    header, section, details { background: var(--panel); border: 1px solid var(--line);
+      border-radius: 10px; min-width: 0; margin: 0 0 16px; padding: 20px; }
+    h1, h2, h3 { margin-top: 0; }
+    h1 { margin-bottom: 6px; }
+    .meta, .cards, .fields { display: grid; gap: 12px; }
+    .meta { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); color: var(--muted); }
+    .cards { grid-template-columns: repeat(4, minmax(120px, 1fr)); }
+    .card { border: 1px solid var(--line); border-radius: 8px; padding: 14px; }
+    .card strong { display: block; font-size: 24px; }
+    .fields { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+    dl { margin: 0; }
+    dt { color: var(--muted); font-size: 12px; }
+    dd { margin: 2px 0 12px; overflow-wrap: anywhere; }
+    .badge { display: inline-block; border-radius: 999px; color: #fff; font-weight: 700;
+      padding: 4px 10px; }
+    .ok, .passed { background: var(--ok); }
+    .warning, .failed, .skipped { background: var(--warning); }
+    .critical, .error { background: var(--critical); }
+    .info { background: var(--info); }
+    .table-wrap { display: block; width: 100%; max-width: 100%; overflow-x: auto;
+      -webkit-overflow-scrolling: touch; }
+    table { width: 100%; min-width: 720px; border-collapse: collapse; table-layout: auto; }
+    th, td { border-bottom: 1px solid var(--line); padding: 9px; text-align: left;
+      vertical-align: top; overflow-wrap: anywhere; }
+    th, .nowrap { white-space: nowrap; overflow-wrap: normal; }
+    th { background: #f6f8fa; }
+    .adapter-name, .adapter-alias { min-width: 10rem; max-width: 20rem;
+      white-space: normal; overflow-wrap: anywhere; }
+    .primary-route { background: #eef8f2; }
+    .route-marker { display: inline-block; margin-top: 4px; border: 1px solid #79b89b;
+      border-radius: 999px; color: var(--ok); font-size: 12px; font-weight: 700;
+      padding: 1px 7px; white-space: nowrap; }
+    .empty { color: var(--muted); font-style: italic; }
+    .finding { border-left: 4px solid var(--warning); padding: 8px 12px; margin-bottom: 12px; }
+    .finding.critical { border-left-color: var(--critical); background: transparent; }
+    .finding.info { border-left-color: var(--info); background: transparent; }
+    summary { cursor: pointer; font-weight: 700; }
+    @media (max-width: 700px) { .cards { grid-template-columns: repeat(2, 1fr); }
+      main { width: min(100% - 16px, 1200px); } }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>SupportBundle</h1>
+    <div class="meta">
+      <div><strong>Версия:</strong> {{ report.tool_version }}</div>
+      <div><strong>Время сбора:</strong> {{ report.collected_at }}</div>
+      <div><strong>Профиль:</strong> {{ report.profile }}</div>
+      <div><strong>Санитаризация:</strong> {{ report.sanitized }}</div>
+    </div>
+  </header>
+
+  <section>
+    <h2>Общий статус <span class="badge {{ report.status_class }}">{{ report.status }}</span></h2>
+    <div class="cards">
+      <div class="card"><span>Критические</span><strong>{{ report.critical }}</strong></div>
+      <div class="card"><span>Предупреждения</span><strong>{{ report.warnings }}</strong></div>
+      <div class="card"><span>Успешные проверки</span><strong>{{ report.passed }}</strong></div>
+      <div class="card"><span>Профиль</span><strong>{{ report.profile }}</strong></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Сведения о Windows</h2>
+    <dl class="fields">
+      {% for field in report.windows %}<div><dt>{{ field.label }}</dt><dd>{{ field.value }}</dd></div>{% endfor %}
+    </dl>
+  </section>
+
+  <section>
+    <h2>Использование памяти</h2>
+    <dl class="fields">
+      {% for field in report.memory %}<div><dt>{{ field.label }}</dt><dd>{{ field.value }}</dd></div>{% endfor %}
+    </dl>
+  </section>
+
+  <section>
+    <h2>Диски</h2>
+    {% if report.disks %}
+    <div class="table-wrap"><table><thead><tr><th>Том</th><th>Точки монтирования</th><th>ФС</th>
+      <th>Метка</th><th>Всего</th><th>Свободно</th><th>Свободно, %</th><th>Состояние</th><th>Назначение</th>
+    </tr></thead><tbody>{% for disk in report.disks %}<tr><td class="nowrap">{{ disk.name }}</td><td>{{ disk.mount_points }}</td>
+      <td class="nowrap">{{ disk.filesystem }}</td><td>{{ disk.label }}</td><td class="nowrap">{{ disk.total }}</td><td class="nowrap">{{ disk.free }}</td>
+      <td class="nowrap">{{ disk.free_percent }}</td><td class="nowrap">{{ disk.health }}</td><td>{{ disk.purpose }}</td></tr>{% endfor %}</tbody></table></div>
+    {% else %}<p class="empty">Данные о дисках отсутствуют.</p>{% endif %}
+  </section>
+
+  <section>
+    <h2>Основной сетевой путь</h2>
+    {% if report.active_network_path %}<dl class="fields">
+      {% for field in report.active_network_path %}<div><dt>{{ field.label }}</dt><dd>{{ field.value }}</dd></div>{% endfor %}
+    </dl>{% else %}<p class="empty">Активный IPv4-маршрут отсутствует.</p>{% endif %}
+  </section>
+
+  <section>
+    <h2>Активные сетевые адаптеры</h2>
+    {% if report.active_adapters %}
+    <div class="table-wrap"><table><thead><tr><th>Имя</th><th>Псевдоним</th><th>Индекс</th><th>MAC</th>
+      <th>Скорость</th><th>IP-адреса</th><th>DNS</th><th>Шлюзы</th></tr></thead><tbody>
+      {% for adapter in report.active_adapters %}<tr class="{{ adapter.row_class }}"><td class="adapter-name">{{ adapter.name }}
+        {% if adapter.route_label %}<span class="route-marker">{{ adapter.route_label }}</span>{% endif %}</td><td class="adapter-alias">{{ adapter.alias }}</td>
+      <td class="nowrap">{{ adapter.interface_index }}</td><td class="nowrap">{{ adapter.mac_address }}</td><td class="nowrap">{{ adapter.link_speed }}</td>
+      <td>{{ adapter.addresses }}</td><td>{{ adapter.dns_servers }}</td><td class="nowrap">{{ adapter.gateways }}</td></tr>{% endfor %}
+    </tbody></table></div>
+    {% else %}<p class="empty">Активные сетевые адаптеры отсутствуют.</p>{% endif %}
+  </section>
+
+  <section>
+    <h2>Сетевые проверки</h2>
+    {% if report.network_checks %}
+    <div class="table-wrap"><table><thead><tr><th>Проверка</th><th>Статус</th><th>Цель</th><th>Длительность</th><th>Результат</th></tr></thead><tbody>
+      {% for check in report.network_checks %}<tr><td>{{ check.name }}</td><td class="nowrap"><span class="badge {{ check.status_class }}">{{ check.status }}</span></td>
+      <td class="nowrap">{{ check.target }}</td><td class="nowrap">{{ check.duration }}</td><td>{{ check.message }}</td></tr>{% endfor %}
+    </tbody></table></div>
+    {% else %}<p class="empty">Для выбранного профиля активные сетевые проверки не выполнялись.</p>{% endif %}
+  </section>
+
+  <section>
+    <h2>Найденные проблемы</h2>
+    {% if report.findings %}{% for finding in report.findings %}<article class="finding {{ finding.severity_class }}">
+      <h3><span class="badge {{ finding.severity_class }}">{{ finding.severity }}</span> {{ finding.code }}</h3>
+      <p>{{ finding.message }}</p></article>{% endfor %}
+    {% else %}<p class="empty">Проблемы не обнаружены.</p>{% endif %}
+  </section>
+
+  <section>
+    <h2>Рекомендации</h2>
+    {% if report.findings %}<ol>{% for finding in report.findings %}<li><strong>{{ finding.code }}:</strong> {{ finding.recommendation }}</li>{% endfor %}</ol>
+    {% else %}<p class="empty">Дополнительные рекомендации отсутствуют.</p>{% endif %}
+  </section>
+
+  <details>
+    <summary>Технические подробности</summary>
+    <dl class="fields">
+      {% for field in report.technical %}<div><dt>{{ field.label }}</dt><dd>{{ field.value }}</dd></div>{% endfor %}
+    </dl>
+  </details>
+</main>
+</body>
+</html>

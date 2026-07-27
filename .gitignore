@@ -219,3 +219,4 @@ __marimo__/
 # SupportBundle diagnostic output (may contain host and network metadata)
 reports/
 summary.json
+report.html

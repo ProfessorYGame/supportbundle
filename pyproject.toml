@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "supportbundle"
-version = "0.1.0"
+version = "0.2.0"
 description = "Read-only Windows diagnostics for technical support engineers"
 readme = "README.md"
 requires-python = ">=3.13"
@@ -22,6 +22,7 @@ classifiers = [
   "Typing :: Typed",
 ]
 dependencies = [
+  "Jinja2>=3.1,<4",
   "pydantic>=2.10,<3",
   "typer>=0.15,<1",
 ]
@@ -29,6 +30,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
   "build>=1.2,<2",
+  "hatchling>=1.27,<2",
   "mypy>=1.14,<2",
   "pytest>=8.3,<9",
   "ruff>=0.9,<1",
@@ -49,6 +51,7 @@ include = [
   "/CHANGELOG.md",
   "/LICENSE",
   "/README.md",
+  "/README.en.md",
   "/SECURITY.md",
   "/pyproject.toml",
 ]
@@ -62,6 +65,7 @@ src = ["src", "tests"]
 select = ["B", "E", "F", "I", "RUF", "SIM", "UP"]
 
 [tool.ruff.lint.per-file-ignores]
+"src/supportbundle/html_view.py" = ["RUF001"]
 "tests/**/*.py" = ["B011"]
 
 [tool.mypy]

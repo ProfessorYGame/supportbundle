@@ -1,33 +1,18 @@
 # SupportBundle
 
-SupportBundle 0.1.0 is a local, read-only Windows diagnostic tool for technical
-support engineers. It collects a validated system and network snapshot, applies
-deterministic checks for common problems, and writes the result to JSON. It does
-not change operating-system settings and never sends data over the network.
+[English version](README.en.md)
 
-## What it collects
+SupportBundle 0.2.0 — локальный инструмент диагностики Windows, работающий только на
+чтение и предназначенный для инженеров технической поддержки. Он собирает
+валидированный снимок состояния системы и сети, выполняет детерминированные проверки
+типовых проблем и формирует автономные отчёты в форматах JSON и HTML. Инструмент не
+изменяет параметры Windows и никогда не отправляет отчёты или телеметрию.
 
-- Windows product, version, build, architecture, computer name, and last boot time;
-- total, available, and used physical memory;
-- fixed-volume capacity, free space, file system, and health state;
-- network adapters, link state, MAC address, and link speed;
-- IPv4 and IPv6 addresses, prefix lengths, DNS servers, and default gateways.
-
-Live Windows collection uses `Get-CimInstance`, `Get-Volume`, `Get-NetAdapter`, and
-`Get-NetIPConfiguration`. The PowerShell process is started with an argument vector,
-never through a command shell, and always has a 30-second timeout. The legacy
-`wmic.exe` utility is not used. On Windows, SupportBundle prefers PowerShell 7
-(`pwsh.exe`) when it is installed and otherwise falls back to the inbox Windows
-PowerShell 5.1 (`powershell.exe`). A missing PowerShell is reported as a collection
-error with exit code 20.
-
-## Requirements and installation
+## Требования и установка
 
 - Python 3.13;
-- Windows 10/11 or Windows Server with PowerShell and the standard networking cmdlets.
-
-For development, create an isolated environment and install the package with its
-quality tools:
+- Windows 10/11 или Windows Server;
+- Windows PowerShell 5.1 или PowerShell 7.
 
 ```powershell
 py -3.13 -m venv .venv
@@ -35,107 +20,162 @@ py -3.13 -m venv .venv
 .venv\Scripts\python -m pip install -e ".[dev]"
 ```
 
-On Linux, use `python3.13 -m venv .venv` and `.venv/bin/python`. Linux is supported
-for development and CI: collection there deliberately uses the bundled mock Windows
-snapshot, so no Windows command is emulated or executed.
+Для сбора данных на Windows используются поддерживаемые CIM-команды и командлеты
+управления сетью. PowerShell запускается с вектором аргументов, `shell=False` и явно
+заданными тайм-аутами; `wmic.exe` не используется. Приоритет отдаётся PowerShell 7,
+а Windows PowerShell 5.1 используется как резервный вариант. При разработке и в CI
+на платформах, отличных от Windows, применяется встроенный детерминированный
+mock-снимок.
 
-## CLI
+## Профили диагностики
 
-Show the installed version:
+Команда `collect` поддерживает три профиля через параметр `--profile`:
+
+| Профиль | Поведение |
+| --- | --- |
+| `basic` | Профиль по умолчанию. Сведения о Windows, памяти, локальных дисках, всех адаптерах, выбранном маршруте IPv4 по умолчанию и результаты детерминированной диагностики. Активные сетевые проверки не выполняются. |
+| `network` | Всё из `basic`, а также ограниченные по времени проверки доступности шлюза и DNS-разрешения с фиксацией статуса и длительности. |
+| `full` | На текущем этапе идентичен `network`; использует ту же реализацию и зарезервирован для будущих расширений, работающих только на чтение. |
+
+Профили `network` и `full` намеренно выполняют один ICMP-запрос к шлюзу и DNS-запрос
+для зарезервированного документационного адреса `example.com`. Они не выполняют
+HTTP-запросы и не передают содержимое отчёта.
+
+```console
+supportbundle collect --output reports/basic --profile basic
+supportbundle collect --output reports/network --profile network
+supportbundle collect --output reports/full --profile full
+```
+
+## Форматы экспорта
+
+Выходные файлы выбираются параметром `--format`:
+
+| Формат | Файлы |
+| --- | --- |
+| `json` | Только `summary.json` |
+| `html` | Только `report.html` |
+| `all` | Оба файла; значение по умолчанию |
+
+```console
+supportbundle collect --output reports/json --format json
+supportbundle collect --output reports/html --format html
+supportbundle collect --output reports/complete --profile network --format all
+```
+
+При сборе с параметрами по умолчанию создаётся следующий набор файлов:
+
+```text
+reports/complete/
+  summary.json
+  report.html
+```
+
+Каждый выходной файл сначала записывается во временный файл, сбрасывается на диск,
+синхронизируется и затем атомарно заменяет конечный файл. При ошибке формирования
+запрошенного формата команда возвращает ошибку конфигурации или записи и не сообщает
+об успешном завершении полного экспорта.
+
+## HTML-отчёт
+
+`report.html` использует UTF-8 и является полностью автономным. CSS встроен в файл;
+отчёт не содержит JavaScript, ссылок на CDN, внешних таблиц стилей, внешних изображений
+или полной копии исходного JSON. Автоматическое экранирование Jinja2 не позволяет
+значениям Windows, сетевых адаптеров и диагностики внедрять HTML-разметку.
+
+Отчёт содержит общий статус и счётчики, сведения о Windows и памяти, данные о дисках,
+активный путь IPv4, активные адаптеры, необязательные результаты сетевых проверок,
+обнаруженные проблемы, рекомендации и визуально отделённую техническую секцию. Пустые
+секции и отсутствие активного маршрута отображаются явно. Размеры в байтах выводятся
+в удобочитаемых единицах, а проценты — с одним знаком после запятой.
+
+## Санитаризация и чувствительные данные
+
+Санитаризация включена по умолчанию и применяется один раз перед формированием JSON
+или HTML. Поэтому оба файла содержат одинаковые стабильные в пределах отчёта замены
+для имён компьютеров, MAC/IP-адресов, GUID томов, пользовательских путей и меток томов.
+
+```console
+supportbundle collect --output reports/safe --format all --sanitize
+```
+
+Параметр `--no-sanitize` сохраняет реальные идентификаторы компьютера и сети во всех
+запрошенных выходных файлах. Используйте его только при необходимости и обрабатывайте
+полученные файлы в соответствии с принятой в вашей организации политикой работы с
+данными технической поддержки:
+
+```console
+supportbundle collect --output reports/raw --format all --no-sanitize
+```
+
+SupportBundle никогда не отправляет ни один из отчётов.
+
+## Другие команды и коды завершения
 
 ```console
 supportbundle version
-```
-
-Collect a snapshot and display diagnostic findings without writing a file:
-
-```console
 supportbundle doctor
 ```
 
-Collect, analyze, and atomically save `<PATH>/summary.json`:
+Команда `doctor` выполняет диагностику по профилю `basic` без записи файлов. Коды
+завершения диагностики: `0` — OK, `1` — присутствуют предупреждения без критических
+проблем, `2` — обнаружена как минимум одна критическая проблема. Ошибки конфигурации
+и экспорта используют код `10`, ошибки сбора и PowerShell — код `20`.
 
-```console
-supportbundle collect --output PATH
-```
+## Контракт отчёта
 
-Collection sanitizes stable host identifiers by default. Raw values require an explicit
-opt-out:
+`summary.json` основан на строгих моделях Pydantic v2. Схема `1.1` содержит:
 
-```console
-supportbundle collect --output PATH --no-sanitize
-```
+- версию инструмента, время сбора с часовым поясом, источник, выбранный профиль и признак санитаризации;
+- сведения о Windows, памяти, классифицированных дисках, всех адаптерах и выбранном активном пути IPv4;
+- диагностические результаты и рекомендации;
+- результаты сетевых проверок, цели, статусы, сообщения и длительность для `network/full`.
 
-Both `doctor` and `collect` use the same diagnostic exit codes: 0 for OK, 1 for warnings
-without critical findings, and 2 when at least one critical finding exists. Configuration
-or output errors use 10; collection and PowerShell errors use 20.
+Базовые правила выявляют нехватку памяти и места на диске, неисправные тома, отсутствие
+активных адаптеров, проблемы с DNS или маршрутом по умолчанию и адреса APIPA. Проверки
+свободного места исключают тома EFI, Recovery, скрытые служебные и неклассифицированные
+тома. Рекомендации носят информационный характер; SupportBundle не выполняет
+автоматическое исправление проблем.
 
-## Report format
-
-`summary.json` is UTF-8 JSON backed by strict Pydantic v2 models. Its top-level fields
-are:
-
-- `schema_version`: currently `1.0`;
-- `tool_version`: the SupportBundle version;
-- `collected_at`: an offset-aware ISO 8601 timestamp;
-- `source`: `windows` for a live snapshot or `mock` off Windows;
-- `sanitized`: whether stable host identifiers were masked before writing;
-- `data`: Windows, classified volumes, all adapters, and the selected active IPv4 path;
-- `diagnostics`: findings with a stable code, severity, message, and recommendation.
-
-The initial rules detect critically low or low memory, low disk space, unhealthy
-volumes, absence of active adapters, missing DNS/default gateways, and APIPA
-(`169.254.0.0/16`) addresses. Free-space checks exclude EFI, Recovery, hidden service,
-and unclassified volumes. They cover the Windows system volume, lettered volumes, and
-mounted file-system volumes of at least 2 GiB. Recommendations are informational;
-SupportBundle does not perform remediation.
-
-The active IPv4 path is selected from active `0.0.0.0/0` routes by the lowest
-`RouteMetric + InterfaceMetric`. Disconnected, Not Present, loopback, APIPA-only, and
-adapters without a default route cannot be selected.
-
-Sanitized reports replace the computer name, MAC/IP addresses, volume GUIDs, user mount
-paths, and volume labels with stable report-local tokens. `--no-sanitize` reports retain
-sensitive inventory and network metadata and must be handled under your organization's
-support-data policy.
-
-## Development checks
-
-Run the same checks used by GitHub Actions:
+## Проверки для разработки
 
 ```console
 ruff check .
 ruff format --check .
-mypy src
+mypy
 pytest
 python -m build
 ```
 
-GitHub Actions runs all three checks on current Windows and Ubuntu runners with
-Python 3.13.
+GitHub Actions запускает проверки на Windows и Ubuntu с Python 3.13.
 
-## Project layout
+## Структура проекта
 
 ```text
 src/supportbundle/
-  collectors/        process boundary, live Windows collector, and mock collector
-  data/               deterministic cross-platform mock snapshot
-  cli.py              Typer commands
-  diagnostics.py      read-only diagnostic rules
-  models.py           strict Pydantic data contracts
-  network.py          deterministic active-route selection
-  reporting.py        atomic summary.json persistence
-  sanitization.py     stable report-local identifier masking
-  service.py          collection and analysis orchestration
-tests/                unit tests for models, collectors, diagnostics, and CLI
+  collectors/          безопасная граница процессов и сбор Windows/mock
+  data/                детерминированный снимок для платформ без Windows
+  templates/           встроенный автономный HTML-шаблон
+  cli.py                команды и параметры Typer
+  diagnostics.py        детерминированные результаты и счётчики
+  html_report.py        рендеринг Jinja2 с автоматическим экранированием
+  html_view.py          подготовка представления и форматирование данных
+  models.py             строгие сохраняемые контракты Pydantic
+  network.py            выбор активного маршрута
+  network_checks.py     опциональные ограниченные проверки шлюза и DNS
+  reporting.py          атомарный экспорт JSON/HTML
+  sanitization.py       стабильная локальная маскировка идентификаторов
+  service.py            оркестрация с учётом выбранного профиля
 ```
 
-## Scope
+## Область применения
 
-Version 0.1.0 intentionally has no web UI, Docker runtime, Active Directory support,
-database, automatic fixes, or network upload. See [SECURITY.md](SECURITY.md) for
-security reporting guidance and [CHANGELOG.md](CHANGELOG.md) for release notes.
+В версии 0.2.0 отсутствуют GUI, веб-сервер, среда выполнения Docker, интеграция с
+Active Directory, база данных, сбор Windows Event Log, автоматическое исправление
+проблем, создание ZIP, JavaScript и отправка отчётов. Инструкции по сообщениям об
+уязвимостях приведены в [SECURITY.md](SECURITY.md), а история изменений — в
+[CHANGELOG.md](CHANGELOG.md).
 
-## License
+## Лицензия
 
-SupportBundle is released under the [MIT License](LICENSE).
+SupportBundle распространяется по лицензии [MIT](LICENSE).

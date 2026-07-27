@@ -15,6 +15,7 @@ from supportbundle.models import (
     GatewayInfo,
     IPAddressInfo,
     NetworkAdapterInfo,
+    NetworkCheckResult,
     SupportBundleReport,
     WindowsInfo,
 )
@@ -35,9 +36,11 @@ def sanitize_report(report: SupportBundleReport) -> SupportBundleReport:
         tool_version=report.tool_version,
         collected_at=report.collected_at,
         source=report.source,
+        profile=report.profile,
         sanitized=True,
         data=data,
         diagnostics=diagnostics,
+        network_checks=tuple(sanitizer.network_check(item) for item in report.network_checks),
     )
 
 
@@ -78,6 +81,15 @@ class _Sanitizer:
             severity=finding.severity,
             message=self._text(finding.message),
             recommendation=self._text(finding.recommendation),
+        )
+
+    def network_check(self, check: NetworkCheckResult) -> NetworkCheckResult:
+        return NetworkCheckResult(
+            kind=check.kind,
+            status=check.status,
+            target=None if check.target is None else self._text(check.target),
+            duration_ms=check.duration_ms,
+            message=self._text(check.message),
         )
 
     def _disk(self, disk: DiskInfo) -> DiskInfo:
