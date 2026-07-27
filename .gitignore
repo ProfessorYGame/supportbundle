@@ -216,3 +216,6 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+# SupportBundle diagnostic output (may contain host and network metadata)
+reports/
+summary.json
