@@ -10,6 +10,9 @@ from supportbundle.models import (
     DiagnosticFinding,
     DiagnosticSeverity,
     DiskInfo,
+    NetworkCheckKind,
+    NetworkCheckResult,
+    NetworkCheckStatus,
     VolumePurpose,
 )
 
@@ -179,10 +182,40 @@ def should_analyze_disk_space(
     )
 
 
+def analyze_network_checks(
+    checks: tuple[NetworkCheckResult, ...],
+) -> tuple[DiagnosticFinding, ...]:
+    """Convert failed opt-in probes into actionable diagnostic findings."""
+    findings: list[DiagnosticFinding] = []
+    for check in checks:
+        if check.status not in {NetworkCheckStatus.FAILED, NetworkCheckStatus.ERROR}:
+            continue
+        if check.kind is NetworkCheckKind.GATEWAY_REACHABILITY:
+            findings.append(
+                _finding(
+                    "NETWORK_GATEWAY_UNREACHABLE",
+                    DiagnosticSeverity.WARNING,
+                    "The active IPv4 gateway did not respond to the reachability check.",
+                    "Verify local link state, the configured gateway, and ICMP policy.",
+                )
+            )
+        else:
+            findings.append(
+                _finding(
+                    "NETWORK_DNS_RESOLUTION_FAILED",
+                    DiagnosticSeverity.WARNING,
+                    "The DNS resolution check did not complete successfully.",
+                    "Verify DNS server reachability and the approved resolver configuration.",
+                )
+            )
+    return tuple(findings)
+
+
 def summarize(
     data: CollectedData,
     findings: tuple[DiagnosticFinding, ...],
     *,
+    network_checks: tuple[NetworkCheckResult, ...] = (),
     minimum_volume_bytes: int = MIN_ANALYZED_VOLUME_BYTES,
 ) -> DiagnosticCounts:
     """Count failed and passed checks for unambiguous CLI rendering."""
@@ -200,6 +233,7 @@ def summarize(
     evaluated += 1
     if active_adapters:
         evaluated += 3
+    evaluated += sum(check.status is not NetworkCheckStatus.SKIPPED for check in network_checks)
     return DiagnosticCounts(
         critical=critical,
         warnings=warnings,

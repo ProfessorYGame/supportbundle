@@ -12,8 +12,8 @@ from supportbundle.collectors import get_default_collector
 from supportbundle.diagnostics import DiagnosticCounts, summarize
 from supportbundle.exceptions import CollectionError, ConfigurationError
 from supportbundle.exit_codes import ExitCode
-from supportbundle.models import SupportBundleReport
-from supportbundle.reporting import save_report
+from supportbundle.models import CollectionProfile, ReportFormat, SupportBundleReport
+from supportbundle.reporting import export_report
 from supportbundle.sanitization import sanitize_report
 from supportbundle.service import build_report
 
@@ -58,39 +58,58 @@ def collect(
         typer.Option(
             "--output",
             "-o",
-            help="Directory in which summary.json will be written.",
+            help="Directory in which requested report files will be written.",
             file_okay=True,
             dir_okay=True,
             resolve_path=True,
         ),
     ] = None,
+    profile: Annotated[
+        CollectionProfile,
+        typer.Option(
+            "--profile",
+            help="Diagnostic profile: basic, network, or full.",
+        ),
+    ] = CollectionProfile.BASIC,
+    report_format: Annotated[
+        ReportFormat,
+        typer.Option(
+            "--format",
+            help="Report format: json, html, or all.",
+        ),
+    ] = ReportFormat.ALL,
     sanitize: Annotated[
         bool,
         typer.Option(
             "--sanitize/--no-sanitize",
-            help="Mask stable host identifiers in the saved report.",
+            help="Mask stable host identifiers in every saved report.",
         ),
     ] = True,
 ) -> None:
-    """Collect, analyze, and save a diagnostic snapshot as JSON."""
+    """Collect, analyze, and export a diagnostic snapshot."""
     if output is None:
         typer.echo("Collection configuration failed: --output is required", err=True)
         raise typer.Exit(code=ExitCode.CONFIGURATION_ERROR)
     try:
-        report = build_report(get_default_collector())
+        report = build_report(get_default_collector(), profile=profile)
     except CollectionError as exc:
         typer.echo(f"Collection failed: {exc}", err=True)
         raise typer.Exit(code=ExitCode.COLLECTION_ERROR) from exc
 
     report_to_save = sanitize_report(report) if sanitize else report
     try:
-        destination = save_report(report_to_save, output)
+        destinations = export_report(report_to_save, output, report_format)
     except ConfigurationError as exc:
         typer.echo(f"Collection configuration failed: {exc}", err=True)
         raise typer.Exit(code=ExitCode.CONFIGURATION_ERROR) from exc
 
-    typer.echo(f"Saved report: {destination}")
-    counts = summarize(report.data, report.diagnostics)
+    for destination in destinations:
+        typer.echo(f"Saved report: {destination}")
+    counts = summarize(
+        report.data,
+        report.diagnostics,
+        network_checks=report.network_checks,
+    )
     exit_code = _diagnostic_exit_code(counts)
     if exit_code is not ExitCode.OK:
         raise typer.Exit(code=exit_code)
